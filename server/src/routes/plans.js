@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import { SavingPlan } from '../models/SavingPlan.js';
 import { SavingLog } from '../models/SavingLog.js';
@@ -11,6 +12,15 @@ import { sendCompletionEmailIfEligible } from '../services/reminderService.js';
 
 const router = express.Router();
 router.use(requireAuth);
+
+function stableStringify(obj) {
+  if (!obj || typeof obj !== 'object') return JSON.stringify(obj ?? null);
+  const sorted = {};
+  for (const key of Object.keys(obj).sort()) {
+    sorted[key] = obj[key];
+  }
+  return JSON.stringify(sorted);
+}
 
 function enrichPlan(planDoc) {
   const plan = planDoc.toObject ? planDoc.toObject() : planDoc;
@@ -99,6 +109,12 @@ router.post('/custom', async (req, res, next) => {
     }
 
     const { cause, targetAmount, days } = parsed.data;
+    if (targetAmount < days) {
+      return res.status(400).json({
+        error: `Target amount (₹${targetAmount}) must be at least ₹1 per day (${days} days).`,
+      });
+    }
+
     const planKey = `custom_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
     const title = cause ? cause : `₹${targetAmount.toLocaleString('en-IN')} Goal`;
 
@@ -141,10 +157,25 @@ router.patch('/:planId/config', async (req, res, next) => {
     }
 
     const { days, targetAmount, params, resetProgress } = parsed.data;
+    const nextDays = days !== undefined ? days : plan.days;
+    const nextTarget = targetAmount !== undefined ? targetAmount : plan.targetAmount;
+    const currentParams = plan.params || {};
+    const mergedParams = params !== undefined ? { ...currentParams, ...params } : currentParams;
 
-    // If changing grid shape/params and user had saved progress, archive snapshot before resetting checked tiles
+    if (plan.planType === 'custom' && nextTarget < nextDays) {
+      return res.status(400).json({
+        error: `Target amount (₹${nextTarget}) must be at least ₹1 per day (${nextDays} days).`,
+      });
+    }
+
+    const daysChanged = nextDays !== plan.days;
+    const paramsChanged = stableStringify(mergedParams) !== stableStringify(currentParams);
+    const targetChanged = plan.planType === 'custom' && nextTarget !== plan.targetAmount;
+    const shapeChanged = daysChanged || paramsChanged || targetChanged;
+
+    // Only archive & reset progress when settings actually changed or resetProgress was explicitly requested
     const prevSaved = (plan.checkedTiles || []).reduce((acc, t) => acc + t.amount, 0);
-    if ((resetProgress || days !== undefined || params !== undefined) && prevSaved > 0 && plan.planType !== 'no_spend') {
+    if ((resetProgress || shapeChanged) && prevSaved > 0 && plan.planType !== 'no_spend') {
       await ArchivedPlan.create({
         userId: req.user._id,
         planKey: plan.planKey,
@@ -161,9 +192,9 @@ router.patch('/:planId/config', async (req, res, next) => {
       plan.checkedTiles = [];
     }
 
-    if (days !== undefined) plan.days = days;
+    plan.days = nextDays;
     if (params !== undefined) {
-      plan.params = { ...(plan.params || {}), ...params };
+      plan.params = mergedParams;
       plan.markModified('params');
     }
 
@@ -188,7 +219,7 @@ router.patch('/:planId/config', async (req, res, next) => {
 });
 
 /**
- * Toggle a milestone tile (check/uncheck) and persist to MongoDB + SavingLog.
+ * Toggle a milestone tile (check/uncheck) atomically and persist exact 1-to-1 SavingLog.
  */
 router.post('/:planId/toggle', async (req, res, next) => {
   try {
@@ -218,60 +249,100 @@ router.post('/:planId/toggle', async (req, res, next) => {
     }
 
     const box = boxes[tileIndex];
-    const existingIdx = plan.checkedTiles.findIndex((t) => t.index === tileIndex);
-    let action = 'checked';
-    let reminderTriggered = false;
+    const isCurrentlyChecked = plan.checkedTiles.some((t) => t.index === tileIndex);
 
-    if (existingIdx >= 0) {
-      action = 'unchecked';
-      plan.checkedTiles.splice(existingIdx, 1);
-      await SavingLog.deleteOne({
-        userId: req.user._id,
-        planId: plan._id,
-        tileIndex,
-      });
-    } else {
-      const dateKey = getISTDateKey();
-      const now = new Date();
-      const onOrBefore10PM = isOnOrBeforeDeadlineIST(
-        req.user.reminderSettings?.deadlineTimeIST || '22:00',
-        now
+    if (isCurrentlyChecked) {
+      // Atomic uncheck: only the single request that actually pulls the tile deletes its exact SavingLog
+      const prevPlan = await SavingPlan.findOneAndUpdate(
+        { _id: plan._id, userId: req.user._id, 'checkedTiles.index': tileIndex },
+        { $pull: { checkedTiles: { index: tileIndex } } },
+        { new: false }
       );
+      if (!prevPlan) {
+        const latest = await SavingPlan.findById(plan._id);
+        return res.json({ action: 'unchecked', amount: box.amount, reminderTriggered: false, plan: enrichPlan(latest) });
+      }
+      const removedTile = prevPlan.checkedTiles.find((t) => t.index === tileIndex);
+      if (removedTile?.logId) {
+        await SavingLog.deleteOne({ _id: removedTile.logId, userId: req.user._id });
+      } else {
+        // Fallback for any legacy tile without logId: delete only the most recent matching log
+        const latestLog = await SavingLog.findOne({
+          userId: req.user._id,
+          planId: plan._id,
+          tileIndex,
+        }).sort({ timestamp: -1 });
+        if (latestLog) await latestLog.deleteOne();
+      }
 
-      plan.checkedTiles.push({
-        index: tileIndex,
+      const updated = await SavingPlan.findById(plan._id);
+      return res.json({
+        action: 'unchecked',
         amount: box.amount,
-        expression: box.expression || '',
-        dateKey,
-        timestamp: now,
-        note: parsed.data.note || '',
+        reminderTriggered: false,
+        plan: enrichPlan(updated),
       });
-
-      const logEntry = await SavingLog.create({
-        userId: req.user._id,
-        planId: plan._id,
-        planKey: plan.planKey,
-        planType: plan.planType,
-        planTitle: plan.title,
-        tileIndex,
-        amount: box.amount,
-        expression: box.expression || '',
-        note: parsed.data.note || '',
-        dateKey,
-        savedOnOrBefore10PM: onOrBefore10PM,
-        timestamp: now,
-      });
-
-      const reminderLog = await sendCompletionEmailIfEligible(req.user, logEntry);
-      reminderTriggered = Boolean(reminderLog);
     }
 
-    await plan.save();
-    res.json({
-      action,
+    // Atomic check: only succeeds if tileIndex is not already present (prevents rapid double-click duplicates)
+    const dateKey = getISTDateKey();
+    const now = new Date();
+    const logId = new mongoose.Types.ObjectId();
+    const onOrBefore10PM = isOnOrBeforeDeadlineIST(
+      req.user.reminderSettings?.deadlineTimeIST || '22:00',
+      now
+    );
+
+    const updatedPlan = await SavingPlan.findOneAndUpdate(
+      { _id: plan._id, userId: req.user._id, 'checkedTiles.index': { $ne: tileIndex } },
+      {
+        $push: {
+          checkedTiles: {
+            index: tileIndex,
+            amount: box.amount,
+            expression: box.expression || '',
+            dateKey,
+            timestamp: now,
+            note: parsed.data.note || '',
+            logId,
+          },
+        },
+      },
+      { new: true }
+    );
+
+    if (!updatedPlan) {
+      const latest = await SavingPlan.findById(plan._id);
+      return res.json({
+        action: 'checked',
+        amount: box.amount,
+        reminderTriggered: false,
+        plan: enrichPlan(latest),
+      });
+    }
+
+    const logEntry = await SavingLog.create({
+      _id: logId,
+      userId: req.user._id,
+      planId: plan._id,
+      planKey: plan.planKey,
+      planType: plan.planType,
+      planTitle: plan.title,
+      tileIndex,
       amount: box.amount,
-      reminderTriggered,
-      plan: enrichPlan(plan),
+      expression: box.expression || '',
+      note: parsed.data.note || '',
+      dateKey,
+      savedOnOrBefore10PM: onOrBefore10PM,
+      timestamp: now,
+    });
+
+    const reminderLog = await sendCompletionEmailIfEligible(req.user, logEntry);
+    res.json({
+      action: 'checked',
+      amount: box.amount,
+      reminderTriggered: Boolean(reminderLog),
+      plan: enrichPlan(updatedPlan),
     });
   } catch (err) {
     next(err);
@@ -300,6 +371,7 @@ router.post('/:planId/no-spend', async (req, res, next) => {
 
     const dateKey = getISTDateKey();
     const now = new Date();
+    const logId = new mongoose.Types.ObjectId();
     const onOrBefore10PM = isOnOrBeforeDeadlineIST(
       req.user.reminderSettings?.deadlineTimeIST || '22:00',
       now
@@ -311,10 +383,12 @@ router.post('/:planId/no-spend', async (req, res, next) => {
       note: parsed.data.note,
       dateKey,
       timestamp: now,
+      logId,
     });
     await plan.save();
 
     const logEntry = await SavingLog.create({
+      _id: logId,
       userId: req.user._id,
       planId: plan._id,
       planKey: plan.planKey,
@@ -345,17 +419,22 @@ router.delete('/:planId/no-spend/:entryId', async (req, res, next) => {
     const entry = plan.noSpendEntries.id(req.params.entryId);
     if (!entry) return res.status(404).json({ error: 'Entry not found.' });
 
-    const { amount, dateKey, category } = entry;
+    const { logId, amount, dateKey, category } = entry;
     entry.deleteOne();
     await plan.save();
 
-    await SavingLog.deleteOne({
-      userId: req.user._id,
-      planId: plan._id,
-      amount,
-      dateKey,
-      expression: category,
-    });
+    if (logId) {
+      await SavingLog.deleteOne({ _id: logId, userId: req.user._id });
+    } else {
+      const latestLog = await SavingLog.findOne({
+        userId: req.user._id,
+        planId: plan._id,
+        amount,
+        dateKey,
+        expression: category,
+      }).sort({ timestamp: -1 });
+      if (latestLog) await latestLog.deleteOne();
+    }
 
     res.json({ plan: enrichPlan(plan) });
   } catch (err) {

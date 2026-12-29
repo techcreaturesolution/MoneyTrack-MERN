@@ -25,6 +25,10 @@ export default function CustomGoalModal({ onClose, onCreated }) {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+    if (Number(targetAmount) < Number(days)) {
+      setError(`Target amount (₹${targetAmount}) must be at least ₹1 per day (${days} days).`);
+      return;
+    }
     setSubmitting(true);
     try {
       const { data } = await api.post('/plans/custom', {

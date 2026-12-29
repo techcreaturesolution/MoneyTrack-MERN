@@ -8,6 +8,7 @@ const checkedTileSchema = new mongoose.Schema(
     dateKey: { type: String, required: true }, // YYYY-MM-DD in IST
     timestamp: { type: Date, default: Date.now },
     note: { type: String, default: '' },
+    logId: { type: mongoose.Schema.Types.ObjectId, ref: 'SavingLog' },
   },
   { _id: false }
 );
@@ -19,6 +20,7 @@ const noSpendEntrySchema = new mongoose.Schema(
     note: { type: String, default: '' },
     dateKey: { type: String, required: true },
     timestamp: { type: Date, default: Date.now },
+    logId: { type: mongoose.Schema.Types.ObjectId, ref: 'SavingLog' },
   },
   { _id: true }
 );
