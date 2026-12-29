@@ -244,8 +244,14 @@ export default function App() {
     activePlan &&
     ['daily_10', 'daily_20', 'random_mul', 'lakh_1', 'lakh_2'].includes(activePlan.planType);
 
-  const avgDay = activePlan
+  const isWeeklyPlan = activePlan?.planType === 'weekly_52';
+  const avgPerPeriod = activePlan
     ? Math.round(activePlan.targetAmount / Math.max(1, activePlan.days))
+    : 0;
+  const avgPerMonth = activePlan
+    ? isWeeklyPlan
+      ? Math.round((activePlan.targetAmount / Math.max(1, activePlan.days)) * (52 / 12))
+      : Math.round(avgPerPeriod * 30)
     : 0;
 
   return (
@@ -359,7 +365,9 @@ export default function App() {
                           <div className="text-[10px] font-semibold opacity-80 leading-tight mt-0.5">
                             {p.planType === 'no_spend'
                               ? formatINR(p.stats.savedAmount)
-                              : `${formatINR(pillAvg)}${s.perDay}`}
+                              : p.planType === 'weekly_52'
+                                ? `${formatINR(pillAvg)}/wk`
+                                : `${formatINR(pillAvg)}${s.perDay}`}
                           </div>
                         </button>
                         {p.isCustom && (
@@ -425,9 +433,13 @@ export default function App() {
               <p className="text-xs sm:text-sm text-slate-300 mb-5">
                 {activePlan.planType === 'no_spend'
                   ? `Target ${formatINR(activePlan.targetAmount)} · Every skipped impulse spend builds your jar.`
-                  : `${activePlan.boxes.length} Milestones · Average ${formatINR(avgDay)}/day (~${formatINR(
-                      avgDay * 30
-                    )}/month).`}
+                  : isWeeklyPlan
+                    ? `${activePlan.boxes.length} Weeks · Average ${formatINR(avgPerPeriod)}/week (~${formatINR(
+                        avgPerMonth
+                      )}/month).`
+                    : `${activePlan.boxes.length} Milestones · Average ${formatINR(avgPerPeriod)}/day (~${formatINR(
+                        avgPerMonth
+                      )}/month).`}
               </p>
 
               <div className="flex flex-wrap items-end justify-between gap-4 mb-3">

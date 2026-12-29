@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { ExternalLink, Megaphone } from 'lucide-react';
 
 const ACCENT_STYLES = {
@@ -8,8 +9,64 @@ const ACCENT_STYLES = {
   teal: 'bg-teal-50 text-teal-700 border-teal-200',
 };
 
+function GoogleAdSenseUnit({ client, slot }) {
+  const pushedRef = useRef(false);
+
+  useEffect(() => {
+    if (!client || !slot) return;
+    const scriptId = 'google-adsense-script';
+    if (!document.getElementById(scriptId)) {
+      const script = document.createElement('script');
+      script.id = scriptId;
+      script.async = true;
+      script.crossOrigin = 'anonymous';
+      script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(
+        client
+      )}`;
+      document.head.appendChild(script);
+    }
+
+    if (!pushedRef.current) {
+      pushedRef.current = true;
+      try {
+        (window.adsbygoogle = window.adsbygoogle || []).push({});
+      } catch {
+        // AdSense push can throw when ad blockers are active
+      }
+    }
+  }, [client, slot]);
+
+  return (
+    <div className="rounded-2xl bg-white border border-[#e5e2d9] p-3 shadow-xs overflow-hidden">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+        Advertisement
+      </div>
+      <ins
+        className="adsbygoogle block"
+        style={{ display: 'block' }}
+        data-ad-client={client}
+        data-ad-slot={slot}
+        data-ad-format="auto"
+        data-full-width-responsive="true"
+      />
+    </div>
+  );
+}
+
 export default function SponsoredAdSlot({ ads = [], placement = 'banner' }) {
-  const adsenseClient = import.meta.env.VITE_ADSENSE_CLIENT;
+  const adsenseClient = (import.meta.env.VITE_ADSENSE_CLIENT || '').trim();
+  const adsenseSlot =
+    placement === 'banner'
+      ? (import.meta.env.VITE_ADSENSE_SLOT_BANNER || '').trim()
+      : (import.meta.env.VITE_ADSENSE_SLOT_FOOTER || '').trim();
+
+  if (adsenseClient && adsenseSlot) {
+    return (
+      <section className={placement === 'banner' ? 'my-7' : 'mt-8 pt-6 border-t border-[#e5e2d9]'}>
+        <GoogleAdSenseUnit client={adsenseClient} slot={adsenseSlot} />
+      </section>
+    );
+  }
 
   if (placement === 'banner') {
     const bannerAd = ads.find((a) => a.placement === 'banner') || ads[0];
@@ -25,9 +82,6 @@ export default function SponsoredAdSlot({ ads = [], placement = 'banner' }) {
             </div>
             <h3 className="text-base font-extrabold text-[#162032]">{bannerAd.title}</h3>
             <p className="text-xs text-slate-600 max-w-2xl">{bannerAd.description}</p>
-            {adsenseClient && (
-              <p className="text-[10px] text-slate-400">AdSense Enabled ({adsenseClient})</p>
-            )}
           </div>
           <a
             href={bannerAd.url}
