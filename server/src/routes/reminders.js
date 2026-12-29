@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.js';
 import { ReminderLog } from '../models/ReminderLog.js';
@@ -12,6 +13,15 @@ import {
 
 const router = express.Router();
 router.use(requireAuth);
+
+const emailActionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  keyGenerator: (req) => String(req.user?._id || req.ip),
+  message: { error: 'Too many test/check email requests. Please wait 15 minutes.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 router.get('/logs', async (req, res, next) => {
   try {
@@ -61,7 +71,7 @@ router.put('/settings', async (req, res, next) => {
   }
 });
 
-router.post('/test', async (req, res, next) => {
+router.post('/test', emailActionLimiter, async (req, res, next) => {
   try {
     const log = await sendTestReminderEmail(req.user);
     res.json({ log });
@@ -70,7 +80,7 @@ router.post('/test', async (req, res, next) => {
   }
 });
 
-router.post('/check-now', async (req, res, next) => {
+router.post('/check-now', emailActionLimiter, async (req, res, next) => {
   try {
     const result = await checkAndSendPendingReminderForUser(req.user, getISTDateKey());
     res.json(result);

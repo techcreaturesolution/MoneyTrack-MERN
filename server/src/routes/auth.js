@@ -132,6 +132,11 @@ router.post('/dev-gmail', async (req, res, next) => {
     }
 
     let user = await User.findOne({ email });
+    if (user && user.googleId) {
+      return res.status(403).json({
+        error: 'This account is protected by Google OAuth. Please sign in with Google.',
+      });
+    }
     if (!user) {
       const defaultName =
         name ||

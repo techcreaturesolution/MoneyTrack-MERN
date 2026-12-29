@@ -5,7 +5,7 @@ import { startReminderScheduler } from './services/reminderService.js';
 
 async function bootstrap() {
   await mongoose.connect(env.MONGODB_URI);
-  console.log(`[MongoDB] Connected to ${env.MONGODB_URI}`);
+  console.log(`[MongoDB] Connected to database "${mongoose.connection.name}" on ${mongoose.connection.host}`);
 
   const app = createApp();
   startReminderScheduler();
