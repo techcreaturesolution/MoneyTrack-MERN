@@ -4,16 +4,25 @@ import { api, formatINR, formatDateTime } from '../lib/api';
 
 export default function HistoryView({ plans = [] }) {
   const [history, setHistory] = useState(null);
+  const [logs, setLogs] = useState([]);
   const [planFilter, setPlanFilter] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const PAGE_SIZE = 50;
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     api
-      .get('/history', { params: planFilter ? { planKey: planFilter, limit: 100 } : { limit: 100 } })
+      .get('/history', {
+        params: { ...(planFilter ? { planKey: planFilter } : {}), limit: PAGE_SIZE, offset: 0 },
+      })
       .then((res) => {
-        if (active) setHistory(res.data);
+        if (active) {
+          setHistory(res.data);
+          setLogs(res.data.recentLogs || []);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -23,27 +32,39 @@ export default function HistoryView({ plans = [] }) {
     };
   }, [planFilter]);
 
-  function exportCsv() {
-    if (!history?.recentLogs?.length) return;
-    const rows = [
-      ['Date (IST)', 'Plan', 'Amount (INR)', 'Expression/Tag', 'Before 10 PM IST', 'Timestamp'],
-      ...history.recentLogs.map((l) => [
-        l.dateKey,
-        `"${(l.planTitle || '').replace(/"/g, '""')}"`,
-        l.amount,
-        `"${(l.expression || '').replace(/"/g, '""')}"`,
-        l.savedOnOrBefore10PM ? 'Yes' : 'No',
-        l.timestamp,
-      ]),
-    ];
-    const csv = rows.map((r) => r.join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `moneytrack-savings-history.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  async function loadMoreLogs() {
+    if (!history?.pagination?.hasMore || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await api.get('/history', {
+        params: {
+          ...(planFilter ? { planKey: planFilter } : {}),
+          limit: PAGE_SIZE,
+          offset: logs.length,
+        },
+      });
+      setHistory(res.data);
+      setLogs((prev) => [...prev, ...(res.data.recentLogs || [])]);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  async function exportCsv() {
+    try {
+      const res = await api.get('/history/export', {
+        params: planFilter ? { planKey: planFilter } : {},
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `moneytrack-savings-history.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      // ignore export error
+    }
   }
 
   if (loading && !history) {
@@ -236,47 +257,64 @@ export default function HistoryView({ plans = [] }) {
           </div>
         </div>
 
-        {!history?.recentLogs?.length ? (
+        {!logs.length ? (
           <p className="text-xs text-slate-500">No saved entries recorded yet.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500">
-                  <th className="py-2 pr-3">Date (IST)</th>
-                  <th className="py-2 pr-3">Plan</th>
-                  <th className="py-2 pr-3">Amount</th>
-                  <th className="py-2 pr-3">Detail</th>
-                  <th className="py-2">10 PM Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {history.recentLogs.map((l) => (
-                  <tr key={l._id} className="border-b border-slate-100">
-                    <td className="py-2.5 pr-3 font-semibold text-slate-600">{l.dateKey}</td>
-                    <td className="py-2.5 pr-3 font-bold text-[#162032]">{l.planTitle}</td>
-                    <td className="py-2.5 pr-3 font-extrabold text-emerald-700">
-                      {formatINR(l.amount)}
-                    </td>
-                    <td className="py-2.5 pr-3 text-slate-500">
-                      {l.expression || (l.tileIndex >= 0 ? `Tile #${l.tileIndex + 1}` : 'Jar Entry')}
-                    </td>
-                    <td className="py-2.5">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                          l.savedOnOrBefore10PM
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {l.savedOnOrBefore10PM ? 'Before 10 PM ✓' : 'After 10 PM'}
-                      </span>
-                    </td>
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-2 pr-3">Date (IST)</th>
+                    <th className="py-2 pr-3">Plan</th>
+                    <th className="py-2 pr-3">Amount</th>
+                    <th className="py-2 pr-3">Detail</th>
+                    <th className="py-2">10 PM Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {logs.map((l) => (
+                    <tr key={l._id} className="border-b border-slate-100">
+                      <td className="py-2.5 pr-3 font-semibold text-slate-600">{l.dateKey}</td>
+                      <td className="py-2.5 pr-3 font-bold text-[#162032]">{l.planTitle}</td>
+                      <td className="py-2.5 pr-3 font-extrabold text-emerald-700">
+                        {formatINR(l.amount)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-slate-500">
+                        {l.expression || (l.tileIndex >= 0 ? `Tile #${l.tileIndex + 1}` : 'Jar Entry')}
+                      </td>
+                      <td className="py-2.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            l.savedOnOrBefore10PM
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {l.savedOnOrBefore10PM ? 'Before 10 PM ✓' : 'After 10 PM'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {history?.pagination?.hasMore && (
+              <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
+                <span>
+                  Showing {logs.length} of {history.pagination.totalFilteredLogs} entries
+                </span>
+                <button
+                  type="button"
+                  disabled={loadingMore}
+                  onClick={loadMoreLogs}
+                  className="rounded-xl border border-slate-300 hover:border-amber-500 px-4 py-1.5 font-bold text-[#162032] cursor-pointer disabled:opacity-60"
+                >
+                  {loadingMore ? 'Loading...' : 'Load More Entries'}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

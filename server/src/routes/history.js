@@ -14,7 +14,6 @@ function computeStreaks(uniqueDateKeysDesc, todayKey) {
   }
   const dateSet = new Set(uniqueDateKeysDesc);
 
-  // Current streak: starts from today if saved today, otherwise yesterday
   let cursor = dateSet.has(todayKey) ? todayKey : addDaysToDateKey(todayKey, -1);
   let currentStreak = 0;
   while (dateSet.has(cursor)) {
@@ -22,7 +21,6 @@ function computeStreaks(uniqueDateKeysDesc, todayKey) {
     cursor = addDaysToDateKey(cursor, -1);
   }
 
-  // Longest streak across all history
   const sortedAsc = [...dateSet].sort();
   let longestStreak = 1;
   let run = 1;
@@ -42,12 +40,17 @@ router.get('/', async (req, res, next) => {
   try {
     const planKey = req.query.planKey ? String(req.query.planKey) : null;
     const limit = Math.min(200, Math.max(10, Number(req.query.limit || 50)));
+    const offset = Math.max(0, Number(req.query.offset || 0));
     const todayKey = getISTDateKey();
 
-    const [plans, allLogs, archivedPlans] = await Promise.all([
+    const [plans, allLogs, archivedPlans, archiveAgg] = await Promise.all([
       SavingPlan.find({ userId: req.user._id }).lean(),
       SavingLog.find({ userId: req.user._id }).sort({ timestamp: -1 }).lean(),
       ArchivedPlan.find({ userId: req.user._id }).sort({ archivedAt: -1 }).limit(50).lean(),
+      ArchivedPlan.aggregate([
+        { $match: { userId: req.user._id } },
+        { $group: { _id: null, totalSaved: { $sum: '$savedAmount' }, totalCount: { $sum: 1 } } },
+      ]),
     ]);
 
     let activeSaved = 0;
@@ -58,7 +61,7 @@ router.get('/', async (req, res, next) => {
         activeSaved += (p.checkedTiles || []).reduce((acc, t) => acc + t.amount, 0);
       }
     }
-    const archivedSaved = archivedPlans.reduce((acc, a) => acc + a.savedAmount, 0);
+    const archivedSaved = archiveAgg[0]?.totalSaved || 0;
 
     const byDate = {};
     const byMonth = {};
@@ -88,8 +91,8 @@ router.get('/', async (req, res, next) => {
     const { currentStreak, longestStreak } = computeStreaks(uniqueDatesDesc, todayKey);
 
     const dailyHeatmap = [];
-    for (let offset = 29; offset >= 0; offset--) {
-      const dk = addDaysToDateKey(todayKey, -offset);
+    for (let offsetDay = 29; offsetDay >= 0; offsetDay--) {
+      const dk = addDaysToDateKey(todayKey, -offsetDay);
       dailyHeatmap.push(byDate[dk] || { dateKey: dk, amount: 0, count: 0, onOrBefore10PM: false });
     }
 
@@ -97,7 +100,8 @@ router.get('/', async (req, res, next) => {
       .sort((a, b) => a.month.localeCompare(b.month))
       .slice(-6);
 
-    const filteredLogs = (planKey ? allLogs.filter((l) => l.planKey === planKey) : allLogs).slice(0, limit);
+    const allFiltered = planKey ? allLogs.filter((l) => l.planKey === planKey) : allLogs;
+    const paginatedLogs = allFiltered.slice(offset, offset + limit);
 
     res.json({
       summary: {
@@ -111,11 +115,44 @@ router.get('/', async (req, res, next) => {
         totalSavingDays: uniqueDatesDesc.length,
         totalLogs: allLogs.length,
       },
+      pagination: {
+        offset,
+        limit,
+        totalFilteredLogs: allFiltered.length,
+        hasMore: offset + paginatedLogs.length < allFiltered.length,
+      },
       dailyHeatmap,
       monthlyBreakdown,
-      recentLogs: filteredLogs,
+      recentLogs: paginatedLogs,
       archivedPlans,
     });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/export', async (req, res, next) => {
+  try {
+    const planKey = req.query.planKey ? String(req.query.planKey) : null;
+    const query = { userId: req.user._id };
+    if (planKey) query.planKey = planKey;
+
+    const logs = await SavingLog.find(query).sort({ timestamp: -1 }).lean();
+    const rows = [
+      ['Date (IST)', 'Plan', 'Amount (INR)', 'Expression/Tag', 'Before 10 PM IST', 'Timestamp'],
+      ...logs.map((l) => [
+        l.dateKey,
+        `"${String(l.planTitle || '').replace(/"/g, '""')}"`,
+        l.amount,
+        `"${String(l.expression || '').replace(/"/g, '""')}"`,
+        l.savedOnOrBefore10PM ? 'Yes' : 'No',
+        l.timestamp instanceof Date ? l.timestamp.toISOString() : String(l.timestamp || ''),
+      ]),
+    ];
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="moneytrack-savings-history.csv"');
+    res.send(rows.map((r) => r.join(',')).join('\n'));
   } catch (err) {
     next(err);
   }
