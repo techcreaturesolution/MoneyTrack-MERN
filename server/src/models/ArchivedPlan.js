@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 const archivedPlanSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    mode: { type: String, enum: ['solo', 'couple'], default: 'solo' },
     planKey: { type: String, required: true },
     planType: { type: String, required: true },
     title: { type: String, required: true },

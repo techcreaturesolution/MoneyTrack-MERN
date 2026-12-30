@@ -10,6 +10,15 @@ const reminderSettingsSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const coupleProfileSchema = new mongoose.Schema(
+  {
+    partner1Name: { type: String, default: '', trim: true },
+    partner2Name: { type: String, default: 'Partner', trim: true },
+    partnerEmail: { type: String, default: '', lowercase: true, trim: true },
+  },
+  { _id: false }
+);
+
 const userSchema = new mongoose.Schema(
   {
     email: {
@@ -30,6 +39,7 @@ const userSchema = new mongoose.Schema(
     profileCompleted: { type: Boolean, default: false },
     language: { type: String, enum: ['hinglish', 'en', 'hi'], default: 'hinglish' },
     reminderSettings: { type: reminderSettingsSchema, default: () => ({}) },
+    coupleProfile: { type: coupleProfileSchema, default: () => ({}) },
   },
   { timestamps: true }
 );

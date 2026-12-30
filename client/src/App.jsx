@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bell,
+  Heart,
   History,
   LayoutGrid,
   LogOut,
@@ -18,6 +19,7 @@ import ReminderModal from './components/ReminderModal';
 import SponsoredAdSlot from './components/SponsoredAdSlot';
 import HistoryView from './components/HistoryView';
 import PlanControlsBar from './components/PlanControlsBar';
+import CouplePartnerBar from './components/CouplePartnerBar';
 
 const DURATIONS = [
   { days: 30, label: '1 Month (30)' },
@@ -32,6 +34,7 @@ const SHORT_LABELS = {
   random_mul: 'Random × Random',
   lakh_1: '₹1 Lakh',
   lakh_2: '₹2 Lakh',
+  lakh_5: '₹5 Lakh Dream',
   range_step: '₹1 → ₹365',
   weekly_52: '52-Week',
   no_spend: 'No-Spend Jar',
@@ -45,7 +48,8 @@ export default function App() {
   const [plans, setPlans] = useState([]);
   const [activePlanId, setActivePlanId] = useState(null);
   const [activeFilter, setActiveFilter] = useState(null);
-  const [activeTab, setActiveTab] = useState('challenges'); // 'challenges' | 'history'
+  const [activeTab, setActiveTab] = useState('challenges'); // 'challenges' | 'couple' | 'history'
+  const [activeCoupleSaver, setActiveCoupleSaver] = useState('both'); // 'partner1' | 'partner2' | 'both'
   const [lang, setLang] = useState('hinglish');
   const [ads, setAds] = useState([]);
 
@@ -117,10 +121,31 @@ export default function App() {
     setActivePlanId(null);
   }
 
-  const activePlan = useMemo(
-    () => plans.find((p) => p.id === activePlanId) || plans[0] || null,
-    [plans, activePlanId]
+  const isCoupleTab = activeTab === 'couple';
+  const visiblePlans = useMemo(
+    () => plans.filter((p) => (isCoupleTab ? p.mode === 'couple' : p.mode !== 'couple')),
+    [plans, isCoupleTab]
   );
+
+  const activePlan = useMemo(
+    () => visiblePlans.find((p) => p.id === activePlanId) || visiblePlans[0] || null,
+    [visiblePlans, activePlanId]
+  );
+
+  function switchTab(nextTab) {
+    setActiveTab(nextTab);
+    setActiveFilter(null);
+    if (nextTab === 'couple') {
+      const coupleList = plans.filter((p) => p.mode === 'couple');
+      const priorityOne =
+        coupleList.find((p) => p.planKey === 'couple_range_step') || coupleList[0];
+      if (priorityOne) setActivePlanId(priorityOne.id);
+    } else if (nextTab === 'challenges') {
+      const soloList = plans.filter((p) => p.mode !== 'couple');
+      const defaultSolo = soloList.find((p) => p.planKey === 'lakh_2') || soloList[0];
+      if (defaultSolo) setActivePlanId(defaultSolo.id);
+    }
+  }
 
   function replacePlanInState(updatedPlan) {
     setPlans((prev) => prev.map((p) => (p.id === updatedPlan.id ? updatedPlan : p)));
@@ -129,7 +154,11 @@ export default function App() {
   async function handleToggleTile(tileIndex) {
     if (!activePlan) return;
     try {
-      const { data } = await api.post(`/plans/${activePlan.id}/toggle`, { index: tileIndex });
+      const payload = {
+        index: tileIndex,
+        ...(activePlan.mode === 'couple' ? { savedBy: activeCoupleSaver } : {}),
+      };
+      const { data } = await api.post(`/plans/${activePlan.id}/toggle`, payload);
       replacePlanInState(data.plan);
       if (data.action === 'checked') {
         pushToast(
@@ -200,11 +229,20 @@ export default function App() {
 
   function handleWhatsAppShare() {
     if (!activePlan) return;
-    const msg = `I'm doing the ${activePlan.title} (${formatINR(
-      activePlan.targetAmount
-    )}) challenge on MoneyTrack! Saved ${formatINR(activePlan.stats.savedAmount)} (${
-      activePlan.stats.completedCount
-    }/${activePlan.stats.totalBoxes} Milestones) so far.`;
+    const p1 = user?.coupleProfile?.partner1Name || user?.name || 'Partner 1';
+    const p2 = user?.coupleProfile?.partner2Name || 'Partner 2';
+    const msg =
+      activePlan.mode === 'couple'
+        ? `${p1} & ${p2} are doing the ${activePlan.title} (${formatINR(
+            activePlan.targetAmount
+          )}) couple challenge on MoneyTrack! Saved ${formatINR(activePlan.stats.savedAmount)} (${
+            activePlan.stats.completedCount
+          }/${activePlan.stats.totalBoxes} Milestones) together so far.`
+        : `I'm doing the ${activePlan.title} (${formatINR(
+            activePlan.targetAmount
+          )}) challenge on MoneyTrack! Saved ${formatINR(activePlan.stats.savedAmount)} (${
+            activePlan.stats.completedCount
+          }/${activePlan.stats.totalBoxes} Milestones) so far.`;
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   }
 
@@ -242,7 +280,7 @@ export default function App() {
 
   const supportsDurationSwitch =
     activePlan &&
-    ['daily_10', 'daily_20', 'random_mul', 'lakh_1', 'lakh_2'].includes(activePlan.planType);
+    ['daily_10', 'daily_20', 'random_mul', 'lakh_1', 'lakh_2', 'lakh_5'].includes(activePlan.planType);
 
   const isWeeklyPlan = activePlan?.planType === 'weekly_52';
   const avgPerPeriod = activePlan
@@ -268,7 +306,7 @@ export default function App() {
               <div className="inline-flex rounded-full bg-white/10 p-0.5 text-xs font-bold">
                 <button
                   type="button"
-                  onClick={() => setActiveTab('challenges')}
+                  onClick={() => switchTab('challenges')}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 cursor-pointer transition ${
                     activeTab === 'challenges'
                       ? 'bg-amber-400 text-[#162032]'
@@ -280,7 +318,19 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('history')}
+                  onClick={() => switchTab('couple')}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 cursor-pointer transition ${
+                    activeTab === 'couple'
+                      ? 'bg-rose-400 text-[#162032]'
+                      : 'text-slate-200 hover:text-white'
+                  }`}
+                >
+                  <Heart className="w-3.5 h-3.5" />
+                  {s.coupleTab}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchTab('history')}
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 cursor-pointer transition ${
                     activeTab === 'history'
                       ? 'bg-amber-400 text-[#162032]'
@@ -334,12 +384,12 @@ export default function App() {
             </div>
           </div>
 
-          {activeTab === 'challenges' && activePlan && (
+          {(activeTab === 'challenges' || activeTab === 'couple') && activePlan && (
             <>
               {/* Plan Preset Pill Bar */}
               <div className="overflow-x-auto no-scrollbar mb-4">
                 <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white/7 border border-white/12">
-                  {plans.map((p) => {
+                  {visiblePlans.map((p) => {
                     const isActive = p.id === activePlan.id;
                     const pillAvg = Math.round(p.targetAmount / Math.max(1, p.days));
                     const mainLabel = p.isCustom
@@ -357,11 +407,24 @@ export default function App() {
                             p.isCustom ? 'pr-7' : ''
                           } ${
                             isActive
-                              ? 'bg-amber-400 text-[#162032]'
+                              ? isCoupleTab
+                                ? 'bg-rose-400 text-[#162032]'
+                                : 'bg-amber-400 text-[#162032]'
                               : 'text-slate-200 hover:bg-white/10 hover:text-white'
                           }`}
                         >
-                          <div className="text-xs font-extrabold leading-tight">{mainLabel}</div>
+                          <div className="text-xs font-extrabold leading-tight flex items-center justify-center gap-1">
+                            {isCoupleTab && !p.isCustom && (
+                              <span
+                                className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
+                                  isActive ? 'bg-[#162032]/15 text-[#162032]' : 'bg-white/15 text-rose-200'
+                                }`}
+                              >
+                                #{p.priority}
+                              </span>
+                            )}
+                            <span>{mainLabel}</span>
+                          </div>
                           <div className="text-[10px] font-semibold opacity-80 leading-tight mt-0.5">
                             {p.planType === 'no_spend'
                               ? formatINR(p.stats.savedAmount)
@@ -393,7 +456,7 @@ export default function App() {
                     onClick={() => setShowCustomModal(true)}
                     className="rounded-full border border-dashed border-white/35 hover:border-amber-400 hover:text-amber-300 px-3.5 py-2 text-xs font-bold text-slate-100 whitespace-nowrap cursor-pointer transition"
                   >
-                    {s.customGoal}
+                    {isCoupleTab ? s.coupleGoal : s.customGoal}
                   </button>
                 </div>
               </div>
@@ -505,6 +568,19 @@ export default function App() {
         ) : (
           activePlan && (
             <>
+              {/* Couple Partner Tracking & 2x Mode Controls */}
+              {activePlan.mode === 'couple' && (
+                <CouplePartnerBar
+                  user={user}
+                  plan={activePlan}
+                  activeSaver={activeCoupleSaver}
+                  onSelectSaver={setActiveCoupleSaver}
+                  onCoupleProfileSaved={(updatedUser) => setUser(updatedUser)}
+                  onPlanUpdated={replacePlanInState}
+                  onToast={pushToast}
+                />
+              )}
+
               {/* Plan-Specific Parameter / Action Controls */}
               <PlanControlsBar
                 plan={activePlan}
@@ -567,11 +643,19 @@ export default function App() {
                     <div className="bg-white rounded-2xl border border-[#e5e2d9] p-3.5 sm:p-5 shadow-xs">
                       <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-10 lg:grid-cols-12 gap-2">
                         {activePlan.boxes.map((box) => {
-                          const isDone = Boolean(activePlan.checkedMap?.[box.index]);
+                          const checkedTile = activePlan.checkedMap?.[box.index];
+                          const isDone = Boolean(checkedTile);
                           const isHighlighted =
                             !isDone && activeFilter !== null && box.amount === activeFilter;
                           const isDimmed =
                             !isDone && activeFilter !== null && box.amount !== activeFilter;
+
+                          const doneColorClass =
+                            activePlan.mode === 'couple' && checkedTile?.savedBy === 'partner2'
+                              ? 'bg-rose-600 border-rose-700 text-white hover:bg-rose-700'
+                              : activePlan.mode === 'couple' && checkedTile?.savedBy === 'both'
+                                ? 'bg-indigo-600 border-indigo-700 text-white hover:bg-indigo-700'
+                                : 'bg-[#16a34a] border-[#15803d] text-white hover:bg-[#15803d]';
 
                           return (
                             <button
@@ -580,7 +664,7 @@ export default function App() {
                               onClick={() => handleToggleTile(box.index)}
                               className={`rounded-xl border px-1.5 py-2.5 min-h-[44px] flex flex-col items-center justify-center text-center font-extrabold text-xs cursor-pointer transition select-none ${
                                 isDone
-                                  ? 'bg-[#16a34a] border-[#15803d] text-white hover:bg-[#15803d]'
+                                  ? doneColorClass
                                   : isHighlighted
                                     ? 'bg-[#fff8ea] border-amber-500 ring-2 ring-amber-300 text-[#162032]'
                                     : isDimmed
@@ -645,6 +729,16 @@ export default function App() {
                               </div>
                               <div className="text-[11px] text-slate-500 mt-0.5">
                                 Milestone #{item.index + 1} · {formatDateTime(item.timestamp)}
+                                {activePlan.mode === 'couple' && item.savedBy && item.savedBy !== 'self' && (
+                                  <span className="ml-1.5 font-bold text-indigo-700">
+                                    ·{' '}
+                                    {item.savedBy === 'partner1'
+                                      ? user?.coupleProfile?.partner1Name || user?.name || 'Partner 1'
+                                      : item.savedBy === 'partner2'
+                                        ? user?.coupleProfile?.partner2Name || 'Partner 2'
+                                        : 'Both 50/50'}
+                                  </span>
+                                )}
                               </div>
                             </div>
                             <button
@@ -708,6 +802,7 @@ export default function App() {
 
       {showCustomModal && (
         <CustomGoalModal
+          mode={isCoupleTab ? 'couple' : 'solo'}
           onClose={() => setShowCustomModal(false)}
           onCreated={(newPlan) => {
             setPlans((prev) => [...prev, newPlan]);

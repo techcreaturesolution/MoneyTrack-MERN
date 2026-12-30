@@ -35,6 +35,11 @@ function enrichPlan(planDoc) {
   let savedAmount = 0;
   let todaySaved = 0;
   let completedCount = 0;
+  let partner1Saved = 0;
+  let partner2Saved = 0;
+  let partner1Count = 0;
+  let partner2Count = 0;
+  let bothCount = 0;
 
   if (plan.planType === 'no_spend') {
     const entries = plan.noSpendEntries || [];
@@ -50,6 +55,20 @@ function enrichPlan(planDoc) {
         savedAmount += item.amount;
         completedCount += 1;
         if (item.dateKey === todayKey) todaySaved += item.amount;
+
+        if (plan.mode === 'couple') {
+          if (item.savedBy === 'partner1') {
+            partner1Saved += item.amount;
+            partner1Count += 1;
+          } else if (item.savedBy === 'partner2') {
+            partner2Saved += item.amount;
+            partner2Count += 1;
+          } else {
+            partner1Saved += item.amount / 2;
+            partner2Saved += item.amount / 2;
+            bothCount += 1;
+          }
+        }
       }
     }
   }
@@ -61,6 +80,8 @@ function enrichPlan(planDoc) {
 
   return {
     id: String(plan._id),
+    mode: plan.mode || 'solo',
+    priority: plan.priority ?? 100,
     planKey: plan.planKey,
     planType: plan.planType,
     title: plan.title,
@@ -80,6 +101,17 @@ function enrichPlan(planDoc) {
       totalBoxes: plan.planType === 'no_spend' ? completedCount : boxes.length,
       todaySaved,
       percent: computedTarget > 0 ? Math.min(100, Number(((savedAmount / computedTarget) * 100).toFixed(1))) : 0,
+      ...(plan.mode === 'couple'
+        ? {
+            partner1Saved: Number(partner1Saved.toFixed(2)),
+            partner2Saved: Number(partner2Saved.toFixed(2)),
+            partner1Count,
+            partner2Count,
+            bothCount,
+            partner1Share: savedAmount > 0 ? Math.round((partner1Saved / savedAmount) * 100) : 50,
+            partner2Share: savedAmount > 0 ? Math.round((partner2Saved / savedAmount) * 100) : 50,
+          }
+        : {}),
     },
     createdAt: plan.createdAt,
     updatedAt: plan.updatedAt,
@@ -89,7 +121,12 @@ function enrichPlan(planDoc) {
 router.get('/', async (req, res, next) => {
   try {
     await ensureUserDefaultPlans(req.user._id);
-    const plans = await SavingPlan.find({ userId: req.user._id }).sort({ isCustom: 1, createdAt: 1 });
+    const plans = await SavingPlan.find({ userId: req.user._id }).sort({
+      mode: -1,
+      isCustom: 1,
+      priority: 1,
+      createdAt: 1,
+    });
     res.json({ plans: plans.map(enrichPlan) });
   } catch (err) {
     next(err);
@@ -102,24 +139,32 @@ router.post('/custom', async (req, res, next) => {
       cause: z.string().trim().max(50).optional().default(''),
       targetAmount: z.coerce.number().int().min(500).max(100000000),
       days: z.coerce.number().int().min(7).max(3650),
+      mode: z.enum(['solo', 'couple']).optional().default('solo'),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid custom goal.' });
     }
 
-    const { cause, targetAmount, days } = parsed.data;
+    const { cause, targetAmount, days, mode } = parsed.data;
     if (targetAmount < days) {
       return res.status(400).json({
         error: `Target amount (₹${targetAmount}) must be at least ₹1 per day (${days} days).`,
       });
     }
 
-    const planKey = `custom_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    const title = cause ? cause : `₹${targetAmount.toLocaleString('en-IN')} Goal`;
+    const prefix = mode === 'couple' ? 'couple_custom' : 'custom';
+    const planKey = `${prefix}_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const title = cause
+      ? cause
+      : mode === 'couple'
+        ? `Couple ₹${targetAmount.toLocaleString('en-IN')} Goal`
+        : `₹${targetAmount.toLocaleString('en-IN')} Goal`;
 
     const plan = await SavingPlan.create({
       userId: req.user._id,
+      mode,
+      priority: 100,
       planKey,
       planType: 'custom',
       title,
@@ -178,6 +223,7 @@ router.patch('/:planId/config', async (req, res, next) => {
     if ((resetProgress || shapeChanged) && prevSaved > 0 && plan.planType !== 'no_spend') {
       await ArchivedPlan.create({
         userId: req.user._id,
+        mode: plan.mode || 'solo',
         planKey: plan.planKey,
         planType: plan.planType,
         title: plan.title,
@@ -226,6 +272,7 @@ router.post('/:planId/toggle', async (req, res, next) => {
     const schema = z.object({
       index: z.coerce.number().int().min(0),
       note: z.string().trim().max(120).optional().default(''),
+      savedBy: z.enum(['self', 'partner1', 'partner2', 'both']).optional(),
     });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) {
@@ -288,6 +335,15 @@ router.post('/:planId/toggle', async (req, res, next) => {
     const dateKey = getISTDateKey();
     const now = new Date();
     const logId = new mongoose.Types.ObjectId();
+    const planMode = plan.mode || 'solo';
+    const savedBy =
+      planMode === 'couple'
+        ? plan.params?.bothSave
+          ? 'both'
+          : parsed.data.savedBy && parsed.data.savedBy !== 'self'
+            ? parsed.data.savedBy
+            : 'both'
+        : 'self';
     const onOrBefore10PM = isOnOrBeforeDeadlineIST(
       req.user.reminderSettings?.deadlineTimeIST || '22:00',
       now
@@ -304,6 +360,7 @@ router.post('/:planId/toggle', async (req, res, next) => {
             dateKey,
             timestamp: now,
             note: parsed.data.note || '',
+            savedBy,
             logId,
           },
         },
@@ -324,6 +381,8 @@ router.post('/:planId/toggle', async (req, res, next) => {
     const logEntry = await SavingLog.create({
       _id: logId,
       userId: req.user._id,
+      mode: planMode,
+      savedBy,
       planId: plan._id,
       planKey: plan.planKey,
       planType: plan.planType,
@@ -460,6 +519,7 @@ router.post('/:planId/reset', async (req, res, next) => {
     if (savedAmount > 0) {
       await ArchivedPlan.create({
         userId: req.user._id,
+        mode: plan.mode || 'solo',
         planKey: plan.planKey,
         planType: plan.planType,
         title: plan.title,
@@ -495,6 +555,7 @@ router.delete('/:planId', async (req, res, next) => {
     if (savedAmount > 0) {
       await ArchivedPlan.create({
         userId: req.user._id,
+        mode: plan.mode || 'solo',
         planKey: plan.planKey,
         planType: plan.planType,
         title: plan.title,

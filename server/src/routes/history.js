@@ -139,11 +139,13 @@ router.get('/export', async (req, res, next) => {
 
     const logs = await SavingLog.find(query).sort({ timestamp: -1 }).lean();
     const rows = [
-      ['Date (IST)', 'Plan', 'Amount (INR)', 'Expression/Tag', 'Before 10 PM IST', 'Timestamp'],
+      ['Date (IST)', 'Mode', 'Plan', 'Amount (INR)', 'Saved By', 'Expression/Tag', 'Before 10 PM IST', 'Timestamp'],
       ...logs.map((l) => [
         l.dateKey,
+        l.mode === 'couple' ? 'Couple' : 'Solo',
         `"${String(l.planTitle || '').replace(/"/g, '""')}"`,
         l.amount,
+        l.savedBy || 'self',
         `"${String(l.expression || '').replace(/"/g, '""')}"`,
         l.savedOnOrBefore10PM ? 'Yes' : 'No',
         l.timestamp instanceof Date ? l.timestamp.toISOString() : String(l.timestamp || ''),

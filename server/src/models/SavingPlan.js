@@ -8,6 +8,7 @@ const checkedTileSchema = new mongoose.Schema(
     dateKey: { type: String, required: true }, // YYYY-MM-DD in IST
     timestamp: { type: Date, default: Date.now },
     note: { type: String, default: '' },
+    savedBy: { type: String, enum: ['self', 'partner1', 'partner2', 'both'], default: 'self' },
     logId: { type: mongoose.Schema.Types.ObjectId, ref: 'SavingLog' },
   },
   { _id: false }
@@ -20,6 +21,7 @@ const noSpendEntrySchema = new mongoose.Schema(
     note: { type: String, default: '' },
     dateKey: { type: String, required: true },
     timestamp: { type: Date, default: Date.now },
+    savedBy: { type: String, enum: ['self', 'partner1', 'partner2', 'both'], default: 'self' },
     logId: { type: mongoose.Schema.Types.ObjectId, ref: 'SavingLog' },
   },
   { _id: true }
@@ -28,7 +30,9 @@ const noSpendEntrySchema = new mongoose.Schema(
 const savingPlanSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    planKey: { type: String, required: true }, // e.g., 'daily_10', 'lakh_2', 'custom_173...'
+    mode: { type: String, enum: ['solo', 'couple'], default: 'solo', index: true },
+    priority: { type: Number, default: 100 },
+    planKey: { type: String, required: true }, // e.g., 'daily_10', 'couple_range_step', 'custom_173...'
     planType: {
       type: String,
       required: true,
@@ -38,6 +42,7 @@ const savingPlanSchema = new mongoose.Schema(
         'random_mul',
         'lakh_1',
         'lakh_2',
+        'lakh_5',
         'range_step',
         'weekly_52',
         'no_spend',

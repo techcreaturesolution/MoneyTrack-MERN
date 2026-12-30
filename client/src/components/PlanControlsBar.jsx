@@ -200,8 +200,9 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
     const n = Math.max(7, Math.min(3650, Number(rangeDays) || 365));
     const a = Math.max(1, Number(startAmount) || 1);
     const d = Math.max(1, Number(step) || 1);
-    const lastVal = a + (n - 1) * d;
-    const previewSum = Math.round((n / 2) * (2 * a + (n - 1) * d));
+    const mult = plan.params?.bothSave ? 2 : 1;
+    const lastVal = (a + (n - 1) * d) * mult;
+    const previewSum = Math.round((n / 2) * (2 * a + (n - 1) * d)) * mult;
 
     async function applyRangeParams(e) {
       e.preventDefault();
@@ -261,7 +262,8 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
             />
           </div>
           <div className="flex-1 min-w-[200px] rounded-xl bg-[#fff8ea] border border-amber-300 px-3.5 py-2 text-xs font-bold text-[#162032]">
-            Range: {formatINR(a)} → {formatINR(lastVal)} · Total: {formatINR(previewSum)}
+            Range: {formatINR(a * mult)} → {formatINR(lastVal)} · Total: {formatINR(previewSum)}
+            {mult === 2 ? ' (2× Both Save)' : ''}
           </div>
           <button
             type="submit"

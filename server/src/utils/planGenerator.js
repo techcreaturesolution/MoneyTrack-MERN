@@ -112,18 +112,22 @@ export function generatePlanBoxes(planType, options = {}) {
   const days = Math.max(7, Math.min(3650, Math.round(Number(options.days) || 365)));
   const params = options.params || {};
 
+  const multiplier = params.bothSave ? 2 : 1;
+
   switch (planType) {
     case 'daily_10':
       return Array.from({ length: days }, (_, index) => ({
         index,
-        amount: 10,
+        amount: 10 * multiplier,
+        expression: multiplier === 2 ? '₹10+₹10' : '',
         label: `Day ${index + 1}`,
       }));
 
     case 'daily_20':
       return Array.from({ length: days }, (_, index) => ({
         index,
-        amount: 20,
+        amount: 20 * multiplier,
+        expression: multiplier === 2 ? '₹20+₹20' : '',
         label: `Day ${index + 1}`,
       }));
 
@@ -153,14 +157,21 @@ export function generatePlanBoxes(planType, options = {}) {
     case 'lakh_2':
       return generateBalancedBoxes(200000, days);
 
+    case 'lakh_5':
+      return generateBalancedBoxes(500000, days);
+
     case 'range_step': {
       const startAmount = Math.max(1, Math.min(10000, Math.round(Number(params.startAmount ?? 1))));
       const step = Math.max(1, Math.min(10000, Math.round(Number(params.step ?? 1))));
-      return Array.from({ length: days }, (_, index) => ({
-        index,
-        amount: startAmount + index * step,
-        label: `#${index + 1}`,
-      }));
+      return Array.from({ length: days }, (_, index) => {
+        const base = startAmount + index * step;
+        return {
+          index,
+          amount: base * multiplier,
+          expression: multiplier === 2 ? `₹${base}×2` : '',
+          label: `#${index + 1}`,
+        };
+      });
     }
 
     case 'weekly_52': {
@@ -248,10 +259,98 @@ export const BUILTIN_PRESETS = [
   {
     planKey: 'no_spend',
     planType: 'no_spend',
+    mode: 'solo',
+    priority: 8,
     title: 'No-Spend Day Jar',
     shortLabel: 'No-Spend Jar',
     defaultDays: 365,
     targetAmount: 25000,
+    params: {},
+  },
+];
+
+export const COUPLE_PRESETS = [
+  {
+    planKey: 'couple_range_step',
+    planType: 'range_step',
+    mode: 'couple',
+    priority: 1,
+    title: 'Couple ₹1 to ₹365 Saving',
+    shortLabel: 'Couple ₹1→₹365',
+    defaultDays: 365,
+    params: { startAmount: 1, step: 1, bothSave: false },
+  },
+  {
+    planKey: 'couple_daily_10',
+    planType: 'daily_10',
+    mode: 'couple',
+    priority: 2,
+    title: 'Couple Daily ₹10 Saving',
+    shortLabel: 'Couple ₹10/Day',
+    defaultDays: 365,
+    params: { bothSave: false },
+  },
+  {
+    planKey: 'couple_daily_20',
+    planType: 'daily_20',
+    mode: 'couple',
+    priority: 3,
+    title: 'Couple Daily ₹20 Saving',
+    shortLabel: 'Couple ₹20/Day',
+    defaultDays: 365,
+    params: { bothSave: false },
+  },
+  {
+    planKey: 'couple_random_mul',
+    planType: 'random_mul',
+    mode: 'couple',
+    priority: 4,
+    title: 'Couple Random × Random',
+    shortLabel: 'Couple Random×',
+    defaultDays: 100,
+    params: { minA: 1, maxA: 10, minB: 1, maxB: 10, seed: 777101 },
+  },
+  {
+    planKey: 'couple_lakh_1',
+    planType: 'lakh_1',
+    mode: 'couple',
+    priority: 5,
+    title: 'Couple ₹1 Lakh Goal',
+    shortLabel: 'Couple ₹1L',
+    defaultDays: 365,
+    targetAmount: 100000,
+    params: {},
+  },
+  {
+    planKey: 'couple_lakh_2',
+    planType: 'lakh_2',
+    mode: 'couple',
+    priority: 6,
+    title: 'Couple ₹2 Lakh Goal',
+    shortLabel: 'Couple ₹2L',
+    defaultDays: 365,
+    targetAmount: 200000,
+    params: {},
+  },
+  {
+    planKey: 'couple_weekly_52',
+    planType: 'weekly_52',
+    mode: 'couple',
+    priority: 7,
+    title: 'Couple 52-Week Escalator',
+    shortLabel: 'Couple 52-Wk',
+    defaultDays: 52,
+    params: { baseAmount: 100, reverse: false },
+  },
+  {
+    planKey: 'couple_lakh_5',
+    planType: 'lakh_5',
+    mode: 'couple',
+    priority: 8,
+    title: 'Couple ₹5 Lakh Dream Fund',
+    shortLabel: 'Couple ₹5L',
+    defaultDays: 365,
+    targetAmount: 500000,
     params: {},
   },
 ];
