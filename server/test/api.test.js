@@ -280,6 +280,16 @@ describe('Couple Saving Plans (Priority Order, 2x Mode & Partner Attribution)', 
     assert.equal(doubled.data.plan.boxes[0].amount, 20);
     assert.equal(doubled.data.plan.boxes[0].expression, '₹10+₹10');
 
+    // In 2x Both Save mode, toggling a tile always credits both partners 50/50 even if a single partner was sent
+    const toggle2x = await req(`/api/plans/${couple10.id}/toggle`, {
+      method: 'POST',
+      body: { index: 0, savedBy: 'partner1' },
+    });
+    assert.equal(toggle2x.status, 200);
+    assert.equal(toggle2x.data.plan.stats.partner1Saved, 10);
+    assert.equal(toggle2x.data.plan.stats.partner2Saved, 10);
+    assert.equal(toggle2x.data.plan.stats.bothCount, 1);
+
     const customCouple = await req('/api/plans/custom', {
       method: 'POST',
       body: { cause: 'Goa Honeymoon', targetAmount: 150000, days: 180, mode: 'couple' },

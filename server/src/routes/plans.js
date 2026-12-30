@@ -338,9 +338,11 @@ router.post('/:planId/toggle', async (req, res, next) => {
     const planMode = plan.mode || 'solo';
     const savedBy =
       planMode === 'couple'
-        ? parsed.data.savedBy && parsed.data.savedBy !== 'self'
-          ? parsed.data.savedBy
-          : 'both'
+        ? plan.params?.bothSave
+          ? 'both'
+          : parsed.data.savedBy && parsed.data.savedBy !== 'self'
+            ? parsed.data.savedBy
+            : 'both'
         : 'self';
     const onOrBefore10PM = isOnOrBeforeDeadlineIST(
       req.user.reminderSettings?.deadlineTimeIST || '22:00',

@@ -194,22 +194,28 @@ export default function CouplePartnerBar({
           <div className="inline-flex flex-wrap gap-2">
             <button
               type="button"
+              disabled={bothSave}
               onClick={() => onSelectSaver('partner1')}
-              className={`rounded-full px-3.5 py-2 text-xs font-extrabold border cursor-pointer transition ${
-                activeSaver === 'partner1'
-                  ? 'bg-[#16a34a] text-white border-[#15803d] shadow-xs'
-                  : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-400'
+              className={`rounded-full px-3.5 py-2 text-xs font-extrabold border transition ${
+                bothSave
+                  ? 'opacity-45 cursor-not-allowed bg-slate-100 text-slate-500 border-slate-200'
+                  : activeSaver === 'partner1'
+                    ? 'bg-[#16a34a] text-white border-[#15803d] shadow-xs cursor-pointer'
+                    : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-400 cursor-pointer'
               }`}
             >
               ● {partner1Name}
             </button>
             <button
               type="button"
+              disabled={bothSave}
               onClick={() => onSelectSaver('partner2')}
-              className={`rounded-full px-3.5 py-2 text-xs font-extrabold border cursor-pointer transition ${
-                activeSaver === 'partner2'
-                  ? 'bg-rose-600 text-white border-rose-700 shadow-xs'
-                  : 'bg-rose-50 text-rose-800 border-rose-200 hover:border-rose-400'
+              className={`rounded-full px-3.5 py-2 text-xs font-extrabold border transition ${
+                bothSave
+                  ? 'opacity-45 cursor-not-allowed bg-slate-100 text-slate-500 border-slate-200'
+                  : activeSaver === 'partner2'
+                    ? 'bg-rose-600 text-white border-rose-700 shadow-xs cursor-pointer'
+                    : 'bg-rose-50 text-rose-800 border-rose-200 hover:border-rose-400 cursor-pointer'
               }`}
             >
               ● {partner2Name}
@@ -218,7 +224,7 @@ export default function CouplePartnerBar({
               type="button"
               onClick={() => onSelectSaver('both')}
               className={`rounded-full px-3.5 py-2 text-xs font-extrabold border cursor-pointer transition ${
-                activeSaver === 'both'
+                bothSave || activeSaver === 'both'
                   ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'
                   : 'bg-indigo-50 text-indigo-800 border-indigo-200 hover:border-indigo-400'
               }`}
@@ -226,6 +232,11 @@ export default function CouplePartnerBar({
               ● Both (50/50)
             </button>
           </div>
+          {bothSave && (
+            <p className="text-[10px] font-semibold text-indigo-700 mt-1.5">
+              2× Both Save credits each partner 50% (their full share) automatically.
+            </p>
+          )}
         </div>
 
         {/* Contribution Split Meter */}
