@@ -4,7 +4,7 @@ import { api, formatINR } from '../lib/api';
 
 const PRESET_DAYS = [30, 90, 180, 365];
 
-export default function CustomGoalModal({ onClose, onCreated }) {
+export default function CustomGoalModal({ mode = 'solo', onClose, onCreated }) {
   const [cause, setCause] = useState('');
   const [targetAmount, setTargetAmount] = useState(50000);
   const [days, setDays] = useState(365);
@@ -35,6 +35,7 @@ export default function CustomGoalModal({ onClose, onCreated }) {
         cause: cause.trim(),
         targetAmount: Number(targetAmount),
         days: Number(days),
+        mode,
       });
       onCreated(data.plan);
     } catch (err) {
@@ -49,9 +50,13 @@ export default function CustomGoalModal({ onClose, onCreated }) {
       <div className="bg-white rounded-2xl border border-[#e5e2d9] max-w-md w-full p-6 shadow-2xl">
         <div className="flex items-start justify-between mb-3">
           <div>
-            <h3 className="text-lg font-black text-[#162032]">Create Custom Goal</h3>
+            <h3 className="text-lg font-black text-[#162032]">
+              {mode === 'couple' ? 'Create Couple Saving Goal' : 'Create Custom Goal'}
+            </h3>
             <p className="text-xs text-slate-500">
-              All milestones balance automatically to hit your exact rupee target.
+              {mode === 'couple'
+                ? 'Set a shared target for you and your partner with balanced milestones.'
+                : 'All milestones balance automatically to hit your exact rupee target.'}
             </p>
           </div>
           <button
@@ -79,7 +84,11 @@ export default function CustomGoalModal({ onClose, onCreated }) {
               maxLength={50}
               value={cause}
               onChange={(e) => setCause(e.target.value)}
-              placeholder="e.g. Emergency Fund, iPhone, Diwali, Bike"
+              placeholder={
+                mode === 'couple'
+                  ? 'e.g. Honeymoon Trip, Home Down Payment, Anniversary Fund'
+                  : 'e.g. Emergency Fund, iPhone, Diwali, Bike'
+              }
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-amber-500"
             />
           </div>

@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 const savingLogSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    mode: { type: String, enum: ['solo', 'couple'], default: 'solo' },
+    savedBy: { type: String, enum: ['self', 'partner1', 'partner2', 'both'], default: 'self' },
     planId: { type: mongoose.Schema.Types.ObjectId, ref: 'SavingPlan', required: true },
     planKey: { type: String, required: true },
     planType: { type: String, required: true },

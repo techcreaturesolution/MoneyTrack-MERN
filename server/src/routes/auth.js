@@ -26,6 +26,11 @@ function serializeUser(user) {
       deadlineTimeIST: '22:00',
       sendCompletionConfirmation: true,
     },
+    coupleProfile: {
+      partner1Name: user.coupleProfile?.partner1Name || user.name || 'Partner 1',
+      partner2Name: user.coupleProfile?.partner2Name || 'Partner 2',
+      partnerEmail: user.coupleProfile?.partnerEmail || '',
+    },
     createdAt: user.createdAt,
   };
 }
@@ -215,6 +220,42 @@ router.put('/profile', requireAuth, async (req, res, next) => {
       };
     }
 
+    await req.user.save();
+    res.json({ user: serializeUser(req.user) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * Update couple partner names & optional partner Gmail for Couple Saving Plans.
+ */
+router.put('/couple-profile', requireAuth, async (req, res, next) => {
+  try {
+    const schema = z.object({
+      partner1Name: z.string().trim().min(1, 'Partner 1 name is required').max(40),
+      partner2Name: z.string().trim().min(1, 'Partner 2 name is required').max(40),
+      partnerEmail: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .optional()
+        .default('')
+        .refine((v) => !v || GMAIL_REGEX.test(v), 'Partner email must be a valid Gmail address (@gmail.com).'),
+    });
+
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: parsed.error.issues[0]?.message || 'Invalid couple profile fields.',
+      });
+    }
+
+    req.user.coupleProfile = {
+      partner1Name: parsed.data.partner1Name,
+      partner2Name: parsed.data.partner2Name,
+      partnerEmail: parsed.data.partnerEmail || '',
+    };
     await req.user.save();
     res.json({ user: serializeUser(req.user) });
   } catch (err) {

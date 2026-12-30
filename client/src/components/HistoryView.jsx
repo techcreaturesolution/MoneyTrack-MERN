@@ -276,12 +276,24 @@ export default function HistoryView({ plans = [] }) {
                   {logs.map((l) => (
                     <tr key={l._id} className="border-b border-slate-100">
                       <td className="py-2.5 pr-3 font-semibold text-slate-600">{l.dateKey}</td>
-                      <td className="py-2.5 pr-3 font-bold text-[#162032]">{l.planTitle}</td>
+                      <td className="py-2.5 pr-3 font-bold text-[#162032]">
+                        {l.planTitle}
+                        {l.mode === 'couple' && (
+                          <span className="ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
+                            Couple
+                          </span>
+                        )}
+                      </td>
                       <td className="py-2.5 pr-3 font-extrabold text-emerald-700">
                         {formatINR(l.amount)}
                       </td>
                       <td className="py-2.5 pr-3 text-slate-500">
                         {l.expression || (l.tileIndex >= 0 ? `Tile #${l.tileIndex + 1}` : 'Jar Entry')}
+                        {l.mode === 'couple' && l.savedBy && l.savedBy !== 'self' && (
+                          <span className="ml-1 text-[10px] font-bold text-indigo-600">
+                            · {l.savedBy === 'both' ? 'Both 50/50' : l.savedBy === 'partner1' ? 'Partner 1' : 'Partner 2'}
+                          </span>
+                        )}
                       </td>
                       <td className="py-2.5">
                         <span
