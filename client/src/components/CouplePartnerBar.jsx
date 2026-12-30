@@ -59,9 +59,18 @@ export default function CouplePartnerBar({
   }
 
   async function handleToggleBothSave() {
+    const nextBothSave = !bothSave;
+    if ((stats.completedCount || 0) > 0) {
+      const nextLabel = nextBothSave ? '2× Both Save' : '1× Shared Target';
+      const confirmed = window.confirm(
+        `Switching to ${nextLabel} will archive your current progress (${formatINR(
+          stats.savedAmount
+        )}) to Past History and reset the active milestone tiles. Continue?`
+      );
+      if (!confirmed) return;
+    }
     setTogglingMode(true);
     try {
-      const nextBothSave = !bothSave;
       const { data } = await api.patch(`/plans/${plan.id}/config`, {
         params: { ...(plan.params || {}), bothSave: nextBothSave },
       });
