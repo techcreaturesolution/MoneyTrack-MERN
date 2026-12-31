@@ -30,12 +30,17 @@ const ENABLE_DEV_AUTH =
       ? process.env.ENABLE_DEV_AUTH === 'true'
       : true;
 
+const CORS_ORIGINS = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 export const env = {
   PORT: Number(process.env.PORT || 5000),
   NODE_ENV,
   MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/moneytrack_mern',
   JWT_SECRET: rawJwtSecret || 'moneytrack-dev-jwt-secret-change-in-prod',
-  CLIENT_URL: process.env.CLIENT_URL || 'http://localhost:5173',
+  CORS_ORIGINS,
   GOOGLE_CLIENT_ID,
   ENABLE_DEV_AUTH,
   SMTP_HOST: process.env.SMTP_HOST || '',

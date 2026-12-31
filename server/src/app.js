@@ -13,9 +13,15 @@ export function createApp() {
   const app = express();
 
   app.use(helmet({ crossOriginResourcePolicy: false }));
+  const allowedOrigins = Array.from(
+    new Set(
+      [...(env.CORS_ORIGINS || []), 'http://localhost:5173', 'http://127.0.0.1:5173'].filter(Boolean)
+    )
+  );
+
   app.use(
     cors({
-      origin: env.CLIENT_URL ? [env.CLIENT_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'] : true,
+      origin: allowedOrigins.length > 0 ? allowedOrigins : true,
       credentials: true,
     })
   );

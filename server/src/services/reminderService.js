@@ -133,7 +133,7 @@ export async function checkAndSendPendingReminderForUser(user, dateKey = getISTD
     `You haven't logged a saving yet for ${dateKey}.`,
     'Complete at least one milestone on or before 10:00 PM IST to keep your daily saving streak alive!',
     '',
-    `Open MoneyTrack: ${env.CLIENT_URL}`,
+    `Open MoneyTrack: ${env.CORS_ORIGINS?.[0] || 'http://localhost:5173'}`,
     '',
     '— MoneyTrack Savings',
   ].join('\n');
