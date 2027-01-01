@@ -9,7 +9,13 @@ const QUICK_NO_SPEND = [
   { category: 'Skipped Impulse Buy', amount: 500 },
 ];
 
-export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onToast }) {
+export default function PlanControlsBar({
+  plan,
+  onPlanUpdated,
+  onNoSpendSaved,
+  onToggleTile,
+  onToast,
+}) {
   const [busy, setBusy] = useState(false);
 
   // Random × Random state
@@ -136,8 +142,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Min A</label>
+              <label htmlFor="rand-min-a" className="block text-[11px] font-bold text-slate-600 mb-1">
+                Min A
+              </label>
               <input
+                id="rand-min-a"
                 type="number"
                 min={1}
                 max={100}
@@ -147,8 +156,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Max A</label>
+              <label htmlFor="rand-max-a" className="block text-[11px] font-bold text-slate-600 mb-1">
+                Max A
+              </label>
               <input
+                id="rand-max-a"
                 type="number"
                 min={1}
                 max={100}
@@ -158,8 +170,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Min B</label>
+              <label htmlFor="rand-min-b" className="block text-[11px] font-bold text-slate-600 mb-1">
+                Min B
+              </label>
               <input
+                id="rand-min-b"
                 type="number"
                 min={1}
                 max={100}
@@ -169,8 +184,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Max B</label>
+              <label htmlFor="rand-max-b" className="block text-[11px] font-bold text-slate-600 mb-1">
+                Max B
+              </label>
               <input
+                id="rand-max-b"
                 type="number"
                 min={1}
                 max={100}
@@ -229,8 +247,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
             Parameterized ₹1 to ₹365 Saving Controls
           </div>
           <div className="w-28">
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Start ₹</label>
+            <label htmlFor="range-start" className="block text-[11px] font-bold text-slate-600 mb-1">
+              Start ₹
+            </label>
             <input
+              id="range-start"
               type="number"
               min={1}
               max={10000}
@@ -240,8 +261,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
             />
           </div>
           <div className="w-28">
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Step ₹</label>
+            <label htmlFor="range-step" className="block text-[11px] font-bold text-slate-600 mb-1">
+              Step ₹
+            </label>
             <input
+              id="range-step"
               type="number"
               min={1}
               max={10000}
@@ -251,8 +275,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
             />
           </div>
           <div className="w-32">
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Total Days</label>
+            <label htmlFor="range-days" className="block text-[11px] font-bold text-slate-600 mb-1">
+              Total Days
+            </label>
             <input
+              id="range-days"
               type="number"
               min={7}
               max={3650}
@@ -297,8 +324,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
     return (
       <section className="mb-7 bg-white rounded-2xl border border-[#e5e2d9] p-5 shadow-xs flex flex-wrap items-end gap-4">
         <div className="w-36">
-          <label className="block text-[11px] font-bold text-slate-600 mb-1">Week 1 Base (₹)</label>
+          <label htmlFor="weekly-base" className="block text-[11px] font-bold text-slate-600 mb-1">
+            Week 1 Base (₹)
+          </label>
           <input
+            id="weekly-base"
             type="number"
             min={10}
             max={10000}
@@ -308,8 +338,12 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold"
           />
         </div>
-        <label className="inline-flex items-center gap-2 text-xs font-bold text-[#162032] py-2 cursor-pointer">
+        <label
+          htmlFor="weekly-reverse"
+          className="inline-flex items-center gap-2 text-xs font-bold text-[#162032] py-2 cursor-pointer"
+        >
           <input
+            id="weekly-reverse"
             type="checkbox"
             checked={reverse}
             onChange={(e) => setReverse(e.target.checked)}
@@ -338,7 +372,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
           category,
           amount: Number(amount),
         });
-        onPlanUpdated(data.plan);
+        if (onNoSpendSaved) {
+          onNoSpendSaved(plan, data.plan);
+        } else {
+          onPlanUpdated(data.plan);
+        }
         setNsCategory('');
         setNsAmount('');
         onToast(`Saved ${formatINR(amount)} to No-Spend Jar!`);
@@ -393,7 +431,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
             }}
             className="flex flex-wrap gap-2.5"
           >
+            <label htmlFor="nospend-category" className="sr-only">
+              Skipped impulse spend category
+            </label>
             <input
+              id="nospend-category"
               type="text"
               required
               value={nsCategory}
@@ -401,7 +443,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
               placeholder="What impulse spend did you skip?"
               className="flex-1 min-w-[200px] rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
             />
+            <label htmlFor="nospend-amount" className="sr-only">
+              Saved amount in rupees
+            </label>
             <input
+              id="nospend-amount"
               type="number"
               required
               min={1}
@@ -413,7 +459,7 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
             <button
               type="submit"
               disabled={busy}
-              className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 text-xs font-bold cursor-pointer"
+              className="rounded-xl bg-[#15803d] hover:bg-emerald-800 text-white px-5 py-2 text-xs font-bold cursor-pointer"
             >
               Add to Jar
             </button>
@@ -445,10 +491,11 @@ export default function PlanControlsBar({ plan, onPlanUpdated, onToggleTile, onT
                   <button
                     type="button"
                     onClick={() => deleteNoSpend(entry._id)}
-                    className="p-1.5 rounded-lg hover:bg-red-100 text-slate-400 hover:text-red-600 cursor-pointer"
+                    className="p-1.5 rounded-lg hover:bg-red-100 text-slate-600 hover:text-red-700 cursor-pointer"
                     title="Remove entry"
+                    aria-label={`Remove ${entry.category} entry`}
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
               ))}

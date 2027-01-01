@@ -84,6 +84,7 @@ router.post('/google', async (req, res, next) => {
     }
 
     let user = await User.findOne({ email });
+    const isNewUser = !user;
     if (!user) {
       user = await User.create({
         email,
@@ -102,7 +103,7 @@ router.post('/google', async (req, res, next) => {
 
     await ensureUserDefaultPlans(user._id);
     const token = signToken(user);
-    res.json({ token, user: serializeUser(user) });
+    res.json({ token, user: serializeUser(user), isNewUser });
   } catch (err) {
     next(err);
   }
@@ -142,6 +143,7 @@ router.post('/dev-gmail', async (req, res, next) => {
         error: 'This account is protected by Google OAuth. Please sign in with Google.',
       });
     }
+    const isNewUser = !user;
     if (!user) {
       const defaultName =
         name ||
@@ -159,7 +161,7 @@ router.post('/dev-gmail', async (req, res, next) => {
 
     await ensureUserDefaultPlans(user._id);
     const token = signToken(user);
-    res.json({ token, user: serializeUser(user) });
+    res.json({ token, user: serializeUser(user), isNewUser });
   } catch (err) {
     next(err);
   }

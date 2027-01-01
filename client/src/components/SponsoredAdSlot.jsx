@@ -38,7 +38,7 @@ function GoogleAdSenseUnit({ client, slot }) {
 
   return (
     <div className="rounded-2xl bg-white border border-[#e5e2d9] p-3 shadow-xs overflow-hidden">
-      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
         Advertisement
       </div>
       <ins
@@ -134,7 +134,7 @@ export default function SponsoredAdSlot({ ads = [], placement = 'banner' }) {
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">{ad.description}</p>
             </div>
             <div className="flex items-center justify-between text-xs font-bold text-[#162032] pt-2 border-t border-slate-100">
-              <span className="text-[11px] text-slate-400 font-medium">{ad.domain}</span>
+              <span className="text-[11px] text-slate-600 font-medium">{ad.domain}</span>
               <span className="inline-flex items-center gap-1 text-amber-700">
                 {ad.cta}
                 <ExternalLink className="w-3 h-3" />

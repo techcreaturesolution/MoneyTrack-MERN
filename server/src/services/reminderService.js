@@ -92,14 +92,14 @@ export async function sendCompletionEmailIfEligible(user, logEntry) {
   }).lean();
   if (alreadySent) return null;
 
-  const subject = `MoneyTrack: Today's saving of ${formatINR(logEntry.amount)} logged before 10 PM IST!`;
+  const subject = `MoneySaving4U: Today's saving of ${formatINR(logEntry.amount)} logged before 10 PM IST!`;
   const bodyText = [
     `Hi ${user.name || 'Saver'},`,
     '',
     `Great job! You completed today's saving of ${formatINR(logEntry.amount)} in "${logEntry.planTitle}" on or before 10:00 PM IST (${dateKey}).`,
     'Your daily streak is safe. Keep going!',
     '',
-    '— MoneyTrack Savings',
+    '— MoneySaving4U',
   ].join('\n');
 
   return dispatchEmail({
@@ -126,16 +126,16 @@ export async function checkAndSendPendingReminderForUser(user, dateKey = getISTD
     return { sent: false, reason: 'already_reminded_today', log: existing };
   }
 
-  const subject = `MoneyTrack Reminder: Save before 10:00 PM IST today (${dateKey})`;
+  const subject = `MoneySaving4U Reminder: Save before 10:00 PM IST today (${dateKey})`;
   const bodyText = [
     `Hi ${user.name || 'Saver'},`,
     '',
     `You haven't logged a saving yet for ${dateKey}.`,
     'Complete at least one milestone on or before 10:00 PM IST to keep your daily saving streak alive!',
     '',
-    `Open MoneyTrack: ${env.CORS_ORIGINS?.[0] || 'http://localhost:5173'}`,
+    `Open MoneySaving4U: ${env.CLIENT_URL}`,
     '',
-    '— MoneyTrack Savings',
+    '— MoneySaving4U',
   ].join('\n');
 
   const log = await dispatchEmail({
@@ -152,15 +152,15 @@ export async function checkAndSendPendingReminderForUser(user, dateKey = getISTD
 export async function sendTestReminderEmail(user) {
   const dateKey = getISTDateKey();
   const nowHHMM = getISTTimeHHMM();
-  const subject = `MoneyTrack Test Notification (${dateKey} · ${nowHHMM} IST)`;
+  const subject = `MoneySaving4U Test Notification (${dateKey} · ${nowHHMM} IST)`;
   const bodyText = [
     `Hi ${user.name || 'Saver'},`,
     '',
-    'This is a test email from MoneyTrack Savings.',
+    'This is a test email from MoneySaving4U.',
     `Your daily reminder is scheduled at ${user.reminderSettings?.reminderTimeIST || '21:00'} IST (deadline 10:00 PM IST).`,
     `Mode: ${isSmtpConfigured() ? 'Live SMTP' : 'Dev Preview (SMTP_HOST not set)'}.`,
     '',
-    '— MoneyTrack Savings',
+    '— MoneySaving4U',
   ].join('\n');
 
   return dispatchEmail({

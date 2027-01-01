@@ -1,8 +1,17 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import { createApp } from '../src/app.js';
-import { generatePlanBoxes } from '../src/utils/planGenerator.js';
+
+// Isolate tests from production .env (so dev-gmail auth & dev_preview mail log run safely on test DB)
+process.env.NODE_ENV = 'test';
+process.env.ENABLE_DEV_AUTH = 'true';
+process.env.GOOGLE_CLIENT_ID = '';
+process.env.SMTP_HOST = '';
+process.env.SMTP_USER = '';
+process.env.SMTP_PASS = '';
+
+const { createApp } = await import('../src/app.js');
+const { generatePlanBoxes } = await import('../src/utils/planGenerator.js');
 
 const TEST_DB_URI = 'mongodb://127.0.0.1:27017/moneytrack_mern_test';
 let server;
@@ -104,7 +113,15 @@ describe('Gmail-Only Auth & Full Profile Completion', () => {
     assert.ok(res.data.token);
     assert.equal(res.data.user.email, 'tester.savings@gmail.com');
     assert.equal(res.data.user.profileCompleted, false);
+    assert.equal(res.data.isNewUser, true);
     authToken = res.data.token;
+
+    const repeat = await req('/api/auth/dev-gmail', {
+      method: 'POST',
+      body: { email: 'tester.savings@gmail.com' },
+    });
+    assert.equal(repeat.status, 200);
+    assert.equal(repeat.data.isNewUser, false);
   });
 
   it('validates mobile number and completes full profile (Email, Name, Mobile)', async () => {
@@ -297,5 +314,48 @@ describe('Couple Saving Plans (Priority Order, 2x Mode & Partner Attribution)', 
     assert.equal(customCouple.status, 201);
     assert.equal(customCouple.data.plan.mode, 'couple');
     assert.equal(customCouple.data.plan.targetAmount, 150000);
+  });
+});
+
+describe('CORS_ORIGINS, CSV Filename & API JSON 404', () => {
+  it('returns JSON 404 for unknown /api routes', async () => {
+    const res = await req('/api/does-not-exist');
+    assert.equal(res.status, 404);
+    assert.equal(res.data.error, 'API endpoint not found');
+  });
+
+  it('uses moneysaving4u-savings-history.csv for history export', async () => {
+    const res = await fetch(`${baseUrl}/api/history/export`, {
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
+    assert.equal(res.status, 200);
+    const disp = res.headers.get('content-disposition') || '';
+    assert.ok(disp.includes('moneysaving4u-savings-history.csv'));
+  });
+
+  it('allows configured CORS_ORIGINS and rejects disallowed origins', async () => {
+    const customApp = createApp({
+      corsOrigins: ['https://moneysaving4u.com', 'https://www.moneysaving4u.com'],
+    });
+    let customServer;
+    await new Promise((resolve) => {
+      customServer = customApp.listen(0, '127.0.0.1', resolve);
+    });
+    try {
+      const port = customServer.address().port;
+      const okRes = await fetch(`http://127.0.0.1:${port}/api/health`, {
+        headers: { Origin: 'https://moneysaving4u.com' },
+      });
+      assert.equal(okRes.status, 200);
+      assert.equal(okRes.headers.get('access-control-allow-origin'), 'https://moneysaving4u.com');
+
+      const badRes = await fetch(`http://127.0.0.1:${port}/api/health`, {
+        headers: { Origin: 'https://evil.example.com' },
+      });
+      assert.equal(badRes.status, 200);
+      assert.equal(badRes.headers.get('access-control-allow-origin'), null);
+    } finally {
+      await new Promise((resolve) => customServer.close(resolve));
+    }
   });
 });

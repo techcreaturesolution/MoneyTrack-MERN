@@ -118,22 +118,24 @@ export default function CouplePartnerBar({
               type="button"
               disabled={togglingMode}
               onClick={handleToggleBothSave}
+              aria-pressed={bothSave}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold border cursor-pointer transition disabled:opacity-60 ${
                 bothSave
                   ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-700'
                   : 'bg-rose-50 text-rose-800 border-rose-200 hover:border-rose-400'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
               {bothSave ? '2× Both Save: ON' : 'Switch to 2× Both Save'}
             </button>
           )}
           <button
             type="button"
             onClick={() => setEditing((v) => !v)}
+            aria-expanded={editing}
             className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-[#162032] px-3 py-1.5 text-xs font-bold cursor-pointer"
           >
-            <Pencil className="w-3 h-3" />
+            <Pencil className="w-3 h-3" aria-hidden="true" />
             {editing ? 'Close' : 'Edit Names'}
           </button>
         </div>
@@ -146,8 +148,11 @@ export default function CouplePartnerBar({
           className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-[#f8f7f3] rounded-xl p-3.5 border border-[#e5e2d9]"
         >
           <div>
-            <label className="block text-[10px] font-bold text-slate-600 mb-1">Partner 1 Name</label>
+            <label htmlFor="couple-p1" className="block text-[10px] font-bold text-slate-600 mb-1">
+              Partner 1 Name
+            </label>
             <input
+              id="couple-p1"
               type="text"
               required
               maxLength={40}
@@ -157,8 +162,11 @@ export default function CouplePartnerBar({
             />
           </div>
           <div>
-            <label className="block text-[10px] font-bold text-slate-600 mb-1">Partner 2 Name</label>
+            <label htmlFor="couple-p2" className="block text-[10px] font-bold text-slate-600 mb-1">
+              Partner 2 Name
+            </label>
             <input
+              id="couple-p2"
               type="text"
               required
               maxLength={40}
@@ -168,10 +176,11 @@ export default function CouplePartnerBar({
             />
           </div>
           <div>
-            <label className="block text-[10px] font-bold text-slate-600 mb-1">
+            <label htmlFor="couple-email" className="block text-[10px] font-bold text-slate-600 mb-1">
               Partner Gmail (Optional)
             </label>
             <input
+              id="couple-email"
               type="email"
               value={pEmail}
               onChange={(e) => setPEmail(e.target.value)}
@@ -205,11 +214,12 @@ export default function CouplePartnerBar({
               type="button"
               disabled={bothSave}
               onClick={() => onSelectSaver('partner1')}
+              aria-pressed={!bothSave && activeSaver === 'partner1'}
               className={`rounded-full px-3.5 py-2 text-xs font-extrabold border transition ${
                 bothSave
-                  ? 'opacity-45 cursor-not-allowed bg-slate-100 text-slate-500 border-slate-200'
+                  ? 'opacity-45 cursor-not-allowed bg-slate-100 text-slate-600 border-slate-200'
                   : activeSaver === 'partner1'
-                    ? 'bg-[#16a34a] text-white border-[#15803d] shadow-xs cursor-pointer'
+                    ? 'bg-[#15803d] text-white border-[#166534] shadow-xs cursor-pointer'
                     : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:border-emerald-400 cursor-pointer'
               }`}
             >
@@ -219,9 +229,10 @@ export default function CouplePartnerBar({
               type="button"
               disabled={bothSave}
               onClick={() => onSelectSaver('partner2')}
+              aria-pressed={!bothSave && activeSaver === 'partner2'}
               className={`rounded-full px-3.5 py-2 text-xs font-extrabold border transition ${
                 bothSave
-                  ? 'opacity-45 cursor-not-allowed bg-slate-100 text-slate-500 border-slate-200'
+                  ? 'opacity-45 cursor-not-allowed bg-slate-100 text-slate-600 border-slate-200'
                   : activeSaver === 'partner2'
                     ? 'bg-rose-600 text-white border-rose-700 shadow-xs cursor-pointer'
                     : 'bg-rose-50 text-rose-800 border-rose-200 hover:border-rose-400 cursor-pointer'
@@ -232,6 +243,7 @@ export default function CouplePartnerBar({
             <button
               type="button"
               onClick={() => onSelectSaver('both')}
+              aria-pressed={bothSave || activeSaver === 'both'}
               className={`rounded-full px-3.5 py-2 text-xs font-extrabold border cursor-pointer transition ${
                 bothSave || activeSaver === 'both'
                   ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'

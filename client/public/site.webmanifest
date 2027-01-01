@@ -1,7 +1,7 @@
 {
-  "name": "MoneyTrack — Milestones Savings Challenge",
-  "short_name": "MoneyTrack",
-  "description": "Set savings goals in rupees, complete daily milestones, track streaks, and get 10 PM IST email reminders.",
+  "name": "MoneySaving4U — Savings Challenges & Goal Tracker",
+  "short_name": "MoneySaving4U",
+  "description": "Build better saving habits with MoneySaving4U. Explore savings challenges, set personal targets, track streaks, and get daily IST email reminders.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

@@ -8,7 +8,7 @@ const SUGGESTIVE_WEBSITES = [
     placement: 'banner',
     badge: 'Sponsored · Mutual Funds & SIP',
     title: 'Groww — Start a ₹100 Daily/Monthly SIP',
-    description: 'Turn your MoneyTrack savings into automated Nifty 50 index funds or zero-commission direct mutual funds.',
+    description: 'Turn your MoneySaving4U savings into automated Nifty 50 index funds or zero-commission direct mutual funds.',
     cta: 'Explore Groww',
     url: 'https://groww.in/calculators/sip-calculator',
     domain: 'groww.in',

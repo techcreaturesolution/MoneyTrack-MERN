@@ -59,7 +59,7 @@ export default function HistoryView({ plans = [] }) {
       const url = URL.createObjectURL(res.data);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `moneytrack-savings-history.csv`;
+      a.download = `moneysaving4u-savings-history.csv`;
       a.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -143,10 +143,10 @@ export default function HistoryView({ plans = [] }) {
             {(history?.dailyHeatmap || []).map((day) => {
               const bg =
                 day.amount === 0
-                  ? 'bg-[#f4f3ef] border-[#e5e2d9] text-slate-400'
+                  ? 'bg-[#f4f3ef] border-[#e5e2d9] text-slate-600'
                   : day.amount >= 500
-                    ? 'bg-emerald-600 border-emerald-700 text-white'
-                    : 'bg-emerald-200 border-emerald-300 text-emerald-900';
+                    ? 'bg-[#15803d] border-[#166534] text-white'
+                    : 'bg-emerald-200 border-emerald-300 text-emerald-950';
               return (
                 <div
                   key={day.dateKey}
@@ -237,6 +237,7 @@ export default function HistoryView({ plans = [] }) {
             <select
               value={planFilter}
               onChange={(e) => setPlanFilter(e.target.value)}
+              aria-label="Filter history by saving plan"
               className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-bold bg-white"
             >
               <option value="">All Saving Plans</option>

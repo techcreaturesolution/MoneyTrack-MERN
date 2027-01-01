@@ -153,7 +153,7 @@ router.get('/export', async (req, res, next) => {
     ];
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="moneytrack-savings-history.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="moneysaving4u-savings-history.csv"');
     res.send(rows.map((r) => r.join(',')).join('\n'));
   } catch (err) {
     next(err);
